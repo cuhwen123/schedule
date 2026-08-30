@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Frictionless Day Planner</title>
+  <style>
+    :root {
+      --bg-color: #f6f5f2;
+      --card-color: #ffffff;
+      --accent-color: #4a69bd;
+      --text-color: #2c3e50;
+      --border-color: #e0e0e0;
+      --font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg-color);
+      color: var(--text-color);
+      font-family: var(--font-family);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      transition: background-color 0.3s ease;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 1rem 2rem;
+      background: #ffffff;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .nav-controls, .theme-controls {
+      display: flex;
+      gap: 0.5rem;
+      align-items: center;
+    }
+
+    button {
+      background: white;
+      border: 1px solid var(--border-color);
+      padding: 0.5rem 0.9rem;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+      color: var(--text-color);
+      transition: background 0.2s ease, border-color 0.2s ease;
+    }
+
+    button:hover {
+      background: #f8f9fa;
+      border-color: #b2bec3;
+    }
+
+    .date-display {
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: var(--text-color);
+    }
+
+    .color-swatch {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      cursor: pointer;
+      border: 2px solid white;
+      box-shadow: 0 0 0 1px var(--border-color);
+    }
+
+    main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      padding: 1.5rem 2rem;
+      max-width: 1200px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .unified-panel {
+      background: var(--card-color);
+      border-radius: 12px;
+      border: 1px solid var(--border-color);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.03);
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    .panel-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.75rem 1.25rem;
+      border-bottom: 1px solid var(--border-color);
+      background: #fafafa;
+    }
+
+    .mode-toggle {
+      display: flex;
+      gap: 0.25rem;
+      background: #eaeaea;
+      padding: 3px;
+      border-radius: 8px;
+    }
+
+    .mode-toggle button {
+      border: none;
+      background: transparent;
+      padding: 0.35rem 0.8rem;
+      font-size: 0.85rem;
+      border-radius: 6px;
+    }
+
+    .mode-toggle button.active {
+      background: white;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    }
+
+    .workspace {
+      position: relative;
+      flex: 1;
+      min-height: 450px;
+      width: 100%;
+    }
+
+    textarea {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      padding: 1.5rem;
+      border: none;
+      resize: none;
+      font-size: 1.1rem;
+      line-height: 1.6;
+      font-family: inherit;
+      outline: none;
+      background: transparent;
+      z-index: 1;
+    }
+
+    canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 2;
+      touch-action: none;
+      pointer-events: none;
+    }
+
+    canvas.active {
+      pointer-events: auto;
+      cursor: crosshair;
+    }
+
+    .status-indicator {
+      font-size: 0.8rem;
+      color: #b2bec3;
+      margin-left: 0.5rem;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="nav-controls">
+      <button onclick="navigate(-30)">-1M</button>
+      <button onclick="navigate(-7)">-1W</button>
+      <button onclick="navigate(-1)">-1D</button>
+      <button onclick="resetToToday()">Today</button>
+      <button onclick="navigate(1)">+1D</button>
+      <button onclick="navigate(7)">+1W</button>
+      <button onclick="navigate(30)">+1M</button>
+    </div>
+
+    <div class="date-display" id="dateDisplay"></div>
+
+    <div class="theme-controls">
+      <div class="color-swatch" style="background: #f6f5f2;" onclick="setTheme('#f6f5f2')"></div>
+      <div class="color-swatch" style="background: #fff9db;" onclick="setTheme('#fff9db')"></div>
+      <div class="color-swatch" style="background: #ffe3e3;" onclick="setTheme('#ffe3e3')"></div>
+      <div class="color-swatch" style="background: #e7f5ff;" onclick="setTheme('#e7f5ff')"></div>
+      <div class="color-swatch" style="background: #e6fcf5;" onclick="setTheme('#e6fcf5')"></div>
+    </div>
+  </header>
+
+  <main>
+    <div class="unified-panel">
+      <div class="panel-toolbar">
+        <div class="mode-toggle">
+          <button id="textModeBtn" class="active" onclick="setMode('text')">Type</button>
+          <button id="drawModeBtn" onclick="setMode('draw')">Draw</button>
+        </div>
+        <div>
+          <button onclick="clearCanvas()">Clear Drawing</button>
+          <span class="status-indicator" id="saveStatus">Saved</span>
+        </div>
+      </div>
+      
+      <div class="workspace" id="workspace">
+        <textarea id="noteInput" placeholder="Write thoughts, details, or quick events here..."></textarea>
+        <canvas id="sketchPad"></canvas>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    let currentDate = new Date();
+    let currentMode = 'text';
+    let isDrawing = false;
+
+    const dateDisplay = document.getElementById('dateDisplay');
+    const noteInput = document.getElementById('noteInput');
+    const canvas = document.getElementById('sketchPad');
+    const ctx = canvas.getContext('2d');
+    const saveStatus = document.getElementById('saveStatus');
+    const textModeBtn = document.getElementById('textModeBtn');
+    const drawModeBtn = document.getElementById('drawModeBtn');
+
+    function initCanvas() {
+      const workspace = document.getElementById('workspace');
+      canvas.width = workspace.clientWidth;
+      canvas.height = workspace.clientHeight;
+      ctx.lineWidth = 2.5;
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = '#2d3436';
+    }
+
+    function getDateKey(date) {
+      return `avery_event_${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+    }
+
+    function formatDate(date) {
+      return date.toLocaleDateString(undefined, { 
+        weekday: 'short', 
+        month: 'short', 
+        day: 'numeric', 
+        year: 'numeric' 
+      });
+    }
+
+    function setMode(mode) {
+      currentMode = mode;
+      if (mode === 'text') {
+        textModeBtn.classList.add('active');
+        drawModeBtn.classList.remove('active');
+        canvas.classList.remove('active');
+        noteInput.focus();
+      } else {
+        drawModeBtn.classList.add('active');
+        textModeBtn.classList.remove('active');
+        canvas.classList.add('active');
+      }
+    }
+
+    function updateUI() {
+      dateDisplay.textContent = formatDate(currentDate);
+      const key = getDateKey(currentDate);
+      
+      // Load saved text
+      noteInput.value = localStorage.getItem(`${key}_text`) || '';
+
+      // Load saved drawing
+      clearCanvas();
+      const savedImage = localStorage.getItem(`${key}_sketch`);
+      if (savedImage) {
+        const img = new Image();
+        img.onload = () => ctx.drawImage(img, 0, 0);
+        img.src = savedImage;
+      }
+      indicateSaved();
+    }
+
+    function saveData() {
+      const key = getDateKey(currentDate);
+      localStorage.setItem(`${key}_text`, noteInput.value);
+      localStorage.setItem(`${key}_sketch`, canvas.toDataURL());
+      indicateSaved();
+    }
+
+    function indicateSaved() {
+      saveStatus.textContent = "Saved";
+      saveStatus.style.opacity = "1";
+    }
+
+    function indicateSaving() {
+      saveStatus.textContent = "Saving...";
+    }
+
+    function navigate(days) {
+      saveData();
+      currentDate.setDate(currentDate.getDate() + days);
+      updateUI();
+    }
+
+    function resetToToday() {
+      saveData();
+      currentDate = new Date();
+      updateUI();
+    }
+
+    function setTheme(color) {
+      document.documentElement.style.setProperty('--bg-color', color);
+    }
+
+    function clearCanvas() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      saveData();
+    }
+
+    // Drawing Logic
+    function startDrawing(e) {
+      if (currentMode !== 'draw') return;
+      isDrawing = true;
+      draw(e);
+    }
+
+    function stopDrawing() {
+      if (isDrawing) {
+        isDrawing = false;
+        ctx.beginPath();
+        saveData();
+      }
+    }
+
+    function draw(e) {
+      if (!isDrawing || currentMode !== 'draw') return;
+      indicateSaving();
+      const rect = canvas.getBoundingClientRect();
+      const x = (e.clientX || (e.touches && e.touches[0].clientX)) - rect.left;
+      const y = (e.clientY || (e.touches && e.touches[0].clientY)) - rect.top;
+
+      ctx.lineTo(x, y);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+    }
+
+    canvas.addEventListener('mousedown', startDrawing);
+    canvas.addEventListener('mouseup', stopDrawing);
+    canvas.addEventListener('mousemove', draw);
+    canvas.addEventListener('mouseleave', stopDrawing);
+
+    canvas.addEventListener('touchstart', startDrawing);
+    canvas.addEventListener('touchend', stopDrawing);
+    canvas.addEventListener('touchmove', draw);
+
+    noteInput.addEventListener('input', () => {
+      indicateSaving();
+      saveData();
+    });
+
+    window.addEventListener('resize', () => {
+      const key = getDateKey(currentDate);
+      const tempImage = canvas.toDataURL();
+      initCanvas();
+      const img = new Image();
+      img.onload = () => ctx.drawImage(img, 0, 0);
+      img.src = tempImage;
+    });
+
+    // Initialize App
+    initCanvas();
+    updateUI();
+  </script>
+</body>
+</html>
